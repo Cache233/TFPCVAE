@@ -35,12 +35,8 @@ class CVAEModel(LightningModule):
 
     def __build_model(self):
         self.model = PoECVAE(self.hp)
-        # self.model = TimeCVAE(self.hp)
-        # self.model = FreqCVAE(self.hp)
-        # self.model = GatedPoECVAE(self.hp)
 
     def forward(self, x, mode, mask, t=None, tf=None):
-        # PoECVAE.forward的参数是(x, mode, y, t=None, time_features=None)
         return self.model(x, mode, mask, t, tf)
 
     def loss(self, x, y_all, z_all, t_all=None, tf_all=None, mode="train"):
@@ -48,28 +44,27 @@ class CVAEModel(LightningModule):
         mask = torch.logical_not(torch.logical_or(y_all, z_all))
         outputs = self.forward(x, mode, mask, t_all, tf_all)
         if mode == "train" or mode == "valid":
-            return outputs[-1]  # 返回loss
+            return outputs[-1]
         else:
             return outputs
 
     def training_step(self, data_batch, batch_idx):
-        x, y_all, z_all, t_all, tf_all = data_batch  # 接收预处理的时间特征
+        x, y_all, z_all, t_all, tf_all = data_batch
         x, y_all, z_all, t_all, tf_all = self.batch_data_augmentation(x, y_all, z_all, t_all, tf_all)
         outputs = self.model(x, "train", torch.logical_not(torch.logical_or(y_all, z_all)), t_all, tf_all)
-        loss_val = outputs[-2]
+        loss_val = outputs[-1]
         self.log("train_loss", loss_val, on_step=True, on_epoch=True, logger=True, prog_bar=True)
         return {"loss": loss_val}
 
     def validation_step(self, data_batch, batch_idx):
-        x, y_all, z_all, t_all, tf_all = data_batch  # 接收预处理的时间特征
+        x, y_all, z_all, t_all, tf_all = data_batch
         outputs = self.forward(x, "valid", torch.logical_not(torch.logical_or(y_all, z_all)), t_all, tf_all)
-        loss_val = outputs[-2]
-        alphas = outputs[-1]
+        loss_val = outputs[-1]
         self.log("val_loss", loss_val, on_step=False, on_epoch=True, logger=True, prog_bar=True)
-        return {"val_loss": loss_val, "alphas": alphas}
+        return {"val_loss": loss_val}
 
     def test_step(self, data_batch, batch_idx):
-        x, y_all, z_all, t_all, tf_all = data_batch  # 接收预处理的时间特征
+        x, y_all, z_all, t_all, tf_all = data_batch
         y = (y_all[:, -1]).unsqueeze(1)
         with torch.no_grad():
             test_outputs = self.forward(x, "test", z_all, t_all, tf_all)
@@ -125,8 +120,6 @@ class CVAEModel(LightningModule):
         return {"auc": auc, "best_f1": best_f1_socre, "delay_f1": delay_f1_score}
 
     def mydataloader(self, mode):
-        # print(f"【{mode}】hp.batch_size = {self.hp.batch_size}")
-        # print(f"Trainer world_size = {self.trainer.world_size}")
         dataset = UniDataset(
             self.hp.use_label,
             self.hp.window,
@@ -144,9 +137,7 @@ class CVAEModel(LightningModule):
                 batch_size = batch_size // self.trainer.world_size
         except Exception as e:
             pass
-        # should_shuffle = train_sampler is None
         should_shuffle = False
-        # print(should_shuffle)
         if mode == "valid" or mode == "test":
             should_shuffle = False
         loader = DataLoader(
@@ -167,7 +158,6 @@ class CVAEModel(LightningModule):
     @staticmethod
     def add_model_specific_args():
         parser = argparse.ArgumentParser()
-        # 数据相关参数
         parser.add_argument("--data_name", default="NAB", type=str)
         parser.add_argument("--data_dir", default="./data/NAB/", type=str)
         parser.add_argument("--window", default=64, type=int)
@@ -175,9 +165,8 @@ class CVAEModel(LightningModule):
         parser.add_argument("--data_pre_mode", default=0, type=int)
         parser.add_argument("--use_label", default=0, type=int)
         
-        # 训练相关参数
+       
         parser.add_argument("--only_test", default=0, type=int)
-        # parser.add_argument("--ckpt_path", default=None, type=str)
         parser.add_argument("--max_epoch", default=50, type=int)
         parser.add_argument("--batch_size", default=512, type=int)
         parser.add_argument("--num_workers", default=8, type=int)
@@ -186,18 +175,10 @@ class CVAEModel(LightningModule):
         parser.add_argument("--gpu", default=0, type=int)
         parser.add_argument("--eval_all", default=0, type=int)
         
-        # 对比学习相关参数
-        parser.add_argument("--contrastive_temp", default=0.5, type=float)
-        parser.add_argument("--contrastive_weight", default=0.5, type=float)
-        parser.add_argument("--use_projection_head", default=1, type=int)
-        parser.add_argument("--projection_dim", default=8, type=int)
-        
-        # 数据增强相关参数
         parser.add_argument("--missing_data_rate", default=0.01, type=float)
         parser.add_argument("--point_ano_rate", default=0.05, type=float)
         parser.add_argument("--seg_ano_rate", default=0.1, type=float)
         
-        # 模型结构相关参数
         parser.add_argument("--latent_dim", default=8, type=int)
         parser.add_argument("--condition_emb_dim", default=16, type=int)
         parser.add_argument("--d_model", default=256, type=int)
@@ -216,7 +197,6 @@ class CVAEModel(LightningModule):
 
     def batch_data_augmentation(self, x, y, z, t, tf):
         if self.hp.point_ano_rate > 0:
-            # 使用支持time_features的point_ano函数
             if tf is not None:
                 x_a, y_a, z_a, t_a, tf_a = data_augment.point_ano(x, y, z, t, self.hp.point_ano_rate, tf)
             else:
@@ -230,7 +210,6 @@ class CVAEModel(LightningModule):
                 tf = torch.cat((tf, tf_a), dim=0)
                 
         if self.hp.seg_ano_rate > 0:
-            # 使用支持time_features的seg_ano函数
             if tf is not None:
                 x_a, y_a, z_a, t_a, tf_a = data_augment.seg_ano(x, y, z, t, self.hp.seg_ano_rate, method="swap", tf=tf)
             else:
@@ -242,8 +221,7 @@ class CVAEModel(LightningModule):
             t = torch.cat((t, t_a), dim=0)
             if tf is not None and tf_a is not None:
                 tf = torch.cat((tf, tf_a), dim=0)
-                
-        # 使用支持time_features的missing_data_injection函数
+
         if tf is not None:
             x, y, z, t, tf = data_augment.missing_data_injection(x, y, z, t, self.hp.missing_data_rate, tf)
         else:

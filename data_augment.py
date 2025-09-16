@@ -8,7 +8,6 @@ def missing_data_injection(x, y, z, t, rate, tf=None):
     col = torch.randint(low=0, high=x.shape[2], size=(miss_size,))
     x[row, :, col] = 0
     z[row, col] = 1
-    # 时间特征不需要注入缺失值，保持原样
     
     if tf is not None:
         return x, y, z, t, tf
@@ -22,7 +21,6 @@ def point_ano(x, y, z, t, rate, tf=None):
     y_aug = y[id_x].clone()
     z_aug = z[id_x].clone()
     t_aug = t[id_x].clone()
-    # 处理时间特征（如果提供）
     tf_aug = tf[id_x].clone() if tf is not None else None
     
     if x_aug.shape[1] == 1:
@@ -48,16 +46,14 @@ def seg_ano(x, y, z, t, rate, method, tf=None):
     y_aug = y[idx_1].clone()
     z_aug = z[idx_1].clone()
     t_aug = t[idx_1].clone()
-    # 处理时间特征（如果提供）
     tf_aug = tf[idx_1].clone() if tf is not None else None
     
-    time_start = torch.randint(low=7, high=x.shape[2], size=(aug_size,))  # seg start
+    time_start = torch.randint(low=7, high=x.shape[2], size=(aug_size,))
     for i in range(len(idx_2)):
         if method == "swap":
             x_aug[i,:,time_start[i]:] = x[idx_2[i],:,time_start[i]:]
             y_aug[:,time_start[i]:] = torch.logical_or(y_aug[:,time_start[i]:], torch.ones_like(y_aug[:,time_start[i]:]))
-            t_aug[i,time_start[i]:] = t[idx_2[i],time_start[i]:]  # 同时交换时间戳
-            # 如果提供了时间特征，也交换对应部分
+            t_aug[i,time_start[i]:] = t[idx_2[i],time_start[i]:]
             if tf is not None:
                 tf_aug[i,:,time_start[i]:] = tf[idx_2[i],:,time_start[i]:]
     

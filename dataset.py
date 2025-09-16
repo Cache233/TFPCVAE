@@ -20,20 +20,16 @@ class UniDataset(torch.utils.data.Dataset):
     ):
         self.window = window
         self.data_dir = data_dir
-        # self.data_dir = "./data/test/1727859"
         self.data_name = data_name
-        # print(self.data_dir)
         file_list = os.listdir(self.data_dir)
-        # print(file_list)
         value_all = []
         label_all = []
         missing_all = []
         timestamp_all = []
-        time_features_all = []  # 存储预处理的时间特征
+        time_features_all = []
         self.len = 0
         self.sample_num = 0
         for file in file_list:
-            # print(file)
             file_path = os.path.join(self.data_dir, file)
             df = pd.read_csv(file_path)
             df_train = df[: int(0.35 * len(df))]
@@ -47,9 +43,7 @@ class UniDataset(torch.utils.data.Dataset):
                 df = df[: int(0.7 * len(df))]
             elif mode == "valid":
                 df = df[int(0.7 * len(df)) : int(0.8 * len(df))]
-                # df = df[int(0.7 * len(df)) :]
             elif mode == "test":
-                # df = df[int(0.7 * len(df)) :]
                 df = df[int(0.8 * len(df)) :]
             timestamp, missing, (value, label) = datapreprocess.complete_timestamp(
                 df["timestamp"], (df["value"], df["label"])
@@ -86,7 +80,6 @@ class UniDataset(torch.utils.data.Dataset):
                 labels[:] = 0
             else:
                 pass
-            # 平滑处理 加权平均 突出数据的趋势特征
             values = np.convolve(
                 values,
                 np.ones((sliding_window_size,)) / sliding_window_size,
@@ -98,21 +91,17 @@ class UniDataset(torch.utils.data.Dataset):
             value_all.append(values)
             label_all.append(labels)
             missing_all.append(missing)
-            # 保存原始时间戳，便于后续编码
             timestamp_all.append(timestamp)
-            
-            # 预处理时间特征 - 提取分钟、小时和天
+        
             minutes = np.zeros(len(timestamp), dtype=np.float32)
             hours = np.zeros(len(timestamp), dtype=np.float32)
             days = np.zeros(len(timestamp), dtype=np.float32)
             
             for i, ts in enumerate(timestamp):
                 dt = datetime.datetime.utcfromtimestamp(int(ts))
-                minutes[i] = dt.minute / 60.0  # 归一化到0-1范围
-                hours[i] = dt.hour / 24.0      # 归一化到0-1范围
-                days[i] = dt.day / 31.0        # 归一化到0-1范围(近似)
-            
-            # 组合时间特征 [T, 3]
+                minutes[i] = dt.minute / 60.0
+                hours[i] = dt.hour / 24.0
+                days[i] = dt.day / 31.0
             time_features = np.stack([minutes, hours, days], axis=1)
             time_features_all.append(time_features)
             
@@ -126,16 +115,16 @@ class UniDataset(torch.utils.data.Dataset):
         Y = torch.zeros((self.sample_num, self.window))
         Z = torch.zeros((self.sample_num, self.window))
         
-        T = torch.zeros((self.sample_num, self.window))  # 原始时间戳
-        TF = torch.zeros((self.sample_num, 3, self.window))  # 预处理的时间特征 [B, 3, T]
+        T = torch.zeros((self.sample_num, self.window))
+        TF = torch.zeros((self.sample_num, 3, self.window))
         
         i = 0
         for cnt in range(len(values)):
             v = values[cnt]
             l = labels[cnt]
             m = missing[cnt]
-            t = timestamps[cnt]  # 使用真实时间戳
-            tf = time_features[cnt]  # 预处理的时间特征 [T, 2]
+            t = timestamps[cnt]
+            tf = time_features[cnt]
             
             for j in range(len(v) - self.window + 1):
                 X[i, 0, :] = torch.from_numpy(v[j : j + self.window])
@@ -143,9 +132,8 @@ class UniDataset(torch.utils.data.Dataset):
                 Z[i, :] = torch.from_numpy(np.asarray(m[j : j + self.window]))
                 T[i, :] = torch.from_numpy(np.asarray(t[j : j + self.window]))
                 
-                # 处理时间特征 [T, 3] -> [3, T]
-                window_tf = tf[j : j + self.window]  # [window, 3]
-                TF[i, :, :] = torch.from_numpy(window_tf.T)  # 转置为 [3, window]
+                window_tf = tf[j : j + self.window]
+                TF[i, :, :] = torch.from_numpy(window_tf.T)
                 
                 i += 1
         return (X, Y, Z, T, TF)
