@@ -1,8 +1,8 @@
-# TFPCVAE
+# LPCVAE
 
 ## 📝 Code Description
 
-TFPCVAE is a time series anomaly detection model based on Conditional Variational Autoencoder (CVAE), combining time-domain and frequency-domain features for anomaly detection.
+LPCVAE is a time series anomaly detection model based on Conditional Variational Autoencoder (CVAE), combining time-domain and frequency-domain features for anomaly detection.
 
 The project includes the following main files/folders:
 
@@ -49,7 +49,7 @@ Main parameter descriptions:
 
 ## 📊 Model Structure
 
-TFPCVAE model contains the following main components:
+LPCVAE model contains the following main components:
 
 1. **Time-domain Feature Extraction Branch (TimeBranch)**:
 
