@@ -62,7 +62,7 @@ TFPCVAE model contains the following main components:
    - Supporting early stopping and model checkpoints
    - Providing TensorBoard visualization
 
-## 📈 Results
+## 📈 Results and Qualitative analysis
 
 The model has been evaluated on multiple public datasets, including NAB, Yahoo, WSD, and KPI.
 
